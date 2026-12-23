@@ -1,0 +1,149 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>NoPop Maze Dash</title><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#172554;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;touch-action:none;user-select:none}
+#wrap{position:fixed;inset:0}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;text-align:center;background:linear-gradient(180deg,rgba(23,37,84,.3),rgba(10,18,48,.88));overflow-y:auto;z-index:6}
+.hidden{display:none!important}.badge{background:#ffcf3f;color:#172554;font-weight:900;letter-spacing:.12em;font-size:11px;padding:6px 12px;border-radius:999px}
+h1{font-size:clamp(34px,10vw,56px);margin:10px 0 2px;text-shadow:0 3px 0 rgba(0,0,0,.25)}.tag{font-weight:800;font-size:17px}.sub{opacity:.95;max-width:540px;line-height:1.45}
+.btn{background:#ffcf3f;color:#172554;border:0;border-radius:16px;padding:14px 22px;font-size:18px;font-weight:900;margin:6px;box-shadow:0 4px 0 #c98f12;cursor:pointer;min-height:52px}.btn2{background:#fff;color:#1d4ed8;box-shadow:0 4px 0 #93c5fd}
+.grid{display:grid;grid-template-columns:repeat(6,54px);gap:8px;margin:12px 0}.lvl{height:54px;border-radius:14px;border:0;background:#fff;color:#1d4ed8;font-weight:900;font-size:16px;cursor:pointer}.lvl small{display:block;color:#e79a00;font-size:10px}.lvl.lock{opacity:.38}
+#hud{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;right:8px;display:flex;justify-content:space-between;pointer-events:none;z-index:5}
+.pill{background:rgba(10,18,48,.7);border-radius:999px;padding:6px 11px;font-size:13px;font-weight:800}#hud button{pointer-events:auto;background:rgba(10,18,48,.7);color:#fff;border:0;border-radius:999px;padding:8px 12px;font-weight:900;min-width:44px;min-height:44px}
+#msg{position:absolute;left:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:5}
+#pad{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:5;display:grid;grid-template-columns:52px 52px 52px;gap:5px;opacity:.92}
+#pad button{height:52px;border-radius:16px;border:0;background:rgba(255,255,255,.88);color:#172554;font-size:22px;font-weight:900;cursor:pointer}
+.foot{font-size:12px;opacity:.88;margin-top:10px}
+</style></head><body><div id="wrap"><canvas id="cv"></canvas>
+<div id="hud" class="hidden"><div><span class="pill" id="hudL"></span> <span class="pill" id="hudS"></span></div><div><button id="btnRestart">↻</button> <button id="btnMute">🔊</button> <button id="btnMenu">☰</button></div></div>
+<div id="msg" class="pill hidden"></div>
+<div id="pad" class="hidden"><span></span><button data-d="0,-1">▲</button><span></span><button data-d="-1,0">◀</button><button data-d="0,1">▼</button><button data-d="1,0">▶</button></div>
+<div id="menu" class="panel"><div class="badge">NoPop · AD-FREE GAMES AND APPS</div><h1>🌀 Maze Dash</h1>
+<div class="tag">No ads. No popups. Just play.</div>
+<p class="sub">Swipe the ball through 30 mazes as fast as you can! Grab keys to open doors, dodge spike traps, collect stars and beat your ghost-best time. How fast can you dash?</p>
+<button class="btn" id="btnPlay">▶ Dash Maze 1</button><div class="grid" id="grid"></div>
+<div class="foot" id="bestLine"></div><div class="foot">NoPop by Maximozzilla · Works offline · New games and apps added daily</div></div>
+<div id="over" class="panel hidden"><div class="badge">NoPop · AD-FREE GAMES AND APPS</div><h1 id="overTitle">Maze cleared!</h1>
+<div class="tag" id="overStars"></div><p class="sub" id="overText"></p>
+<div><button class="btn" id="btnNext">Next maze ▶</button><button class="btn btn2" id="btnReplay">↻ Beat my time</button><button class="btn btn2" id="btnHome">☰ Mazes</button></div></div>
+</div><script>
+'use strict';
+/*PURE*/
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const ZONES=['Garden Mazes','Crystal Caves','Neon Nights','Golden Temple','Star Station'];
+function genMaze(n){const size=7+Math.floor((n-1)/3);const cols=Math.min(15,size),rows=Math.min(17,size+2);
+ const r=rng(5000+n*97);const cells=[];
+ for(let y=0;y<rows;y++){cells.push([]);for(let x=0;x<cols;x++)cells[y].push({x,y,walls:[1,1,1,1],vis:false})}
+ const stack=[cells[0][0]];cells[0][0].vis=true;const dirs=[[0,-1,0,2],[1,0,1,3],[0,1,2,0],[-1,0,3,1]];
+ while(stack.length){const c=stack[stack.length-1];
+  const opts=dirs.filter(d=>{const nx=c.x+d[0],ny=c.y+d[1];return nx>=0&&ny>=0&&nx<cols&&ny<rows&&!cells[ny][nx].vis});
+  if(!opts.length){stack.pop();continue}
+  const d=opts[Math.floor(r()*opts.length)];const nx=c.x+d[0],ny=c.y+d[1];
+  c.walls[d[2]]=0;cells[ny][nx].walls[d[3]]=0;cells[ny][nx].vis=true;stack.push(cells[ny][nx]);}
+ // a few loops for dashing
+ for(let i=0;i<Math.floor(n/2);i++){const x=Math.floor(r()*(cols-1)),y=Math.floor(r()*rows);
+  cells[y][x].walls[1]=0;cells[y][x+1].walls[3]=0}
+ const sol=solve(cells,cols,rows);
+ const far=sol.filter(p=>Math.hypot(p[0],p[1])>3);
+ const pick=arr=>arr.length?arr[Math.floor(r()*arr.length)]:null;
+ const key=n>=4?pick(far.slice(0,Math.max(1,far.length-2))):null;
+ const starCells=[];for(let i=0;i<3;i++){const p=pick(far);if(p&&!starCells.some(s=>s[0]===p[0]&&s[1]===p[1]))starCells.push(p)}
+ const traps=[];if(n>=7)for(let i=0;i<Math.min(5,1+Math.floor(n/6));i++){const p=pick(far);if(p&&!traps.some(s=>s[0]===p[0]&&s[1]===p[1]))traps.push(p)}
+ const par=Math.max(8,Math.round(sol.length*0.55));
+ return{n,zone:ZONES[Math.min(4,Math.floor((n-1)/6))],cols,rows,cells,start:[0,0],goal:[cols-1,rows-1],key,stars:starCells,traps,par,solution:sol.length};}
+function solve(cells,cols,rows){const prev={};const q=[[0,0]];const seen=new Set(['0,0']);
+ const dirs=[[0,-1,0],[1,0,1],[0,1,2],[-1,0,3]];
+ while(q.length){const[x,y]=q.shift();if(x===cols-1&&y===rows-1)break;
+  for(const d of dirs){if(cells[y][x].walls[d[2]])continue;const nx=x+d[0],ny=y+d[1];
+   if(nx<0||ny<0||nx>=cols||ny>=rows||seen.has(nx+','+ny))continue;
+   seen.add(nx+','+ny);prev[nx+','+ny]=[x,y];q.push([nx,ny]);}}
+ const path=[];let cur=[cols-1,rows-1];if(!seen.has(cur.join(',')))return path;
+ while(cur){path.unshift(cur);cur=prev[cur.join(',')]}return path}
+const MAZES=[];for(let i=1;i<=30;i++)MAZES.push(genMaze(i));
+function starsFor(time,par,gotStars,totalStars){let s=1;if(time<=par*1.6)s=2;if(time<=par&&gotStars>=Math.min(2,totalStars))s=3;return s}
+/*ENDPURE*/
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d');let W,H;
+function resize(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)}addEventListener('resize',resize);resize();
+let save;try{save=JSON.parse(localStorage.getItem('mazedash')||'{}')}catch(e){save={}}save.stars=save.stars||{};save.best=save.best||{};save.unlocked=save.unlocked||1;save.muted=!!save.muted;
+function persist(){try{localStorage.setItem('mazedash',JSON.stringify(save))}catch(e){}}
+let AC=null;function beep(f,d=.08){if(save.muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.1,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+let mazeIdx=0,ball={x:0,y:0},px=0,py=0,queue=[],playing=false,started=0,elapsed=0,hasKey=false,gotStars=new Set(),trail=[],touchStart=null,finished=false;
+function board(){const m=MAZES[mazeIdx];const top=62;const bw=Math.min(W-20,(H-top-24)*m.cols/m.rows);const bh=bw*m.rows/m.cols;
+ return{x:(W-bw)/2,y:top,w:bw,h:bh,cw:bw/m.cols,ch:bh/m.rows}}
+function startMaze(i){mazeIdx=i;const m=MAZES[i];ball={x:0,y:0};px=0;py=0;queue=[];hasKey=!m.key;gotStars=new Set();trail=[[0,0]];elapsed=0;started=performance.now();playing=true;finished=false;
+ $('menu').classList.add('hidden');$('over').classList.add('hidden');$('hud').classList.remove('hidden');$('pad').classList.remove('hidden');$('msg').classList.remove('hidden');
+ msg(m.key?'🔑 Grab the key, then reach 🏁':'Swipe or tap arrows to dash to 🏁');hud();}
+function msg(s){$('msg').textContent=s}
+function hud(){const m=MAZES[mazeIdx];$('hudL').textContent='🌀 Maze '+m.n+'/30 · '+m.zone;
+ $('hudS').textContent='⏱ '+elapsed.toFixed(1)+'s · ⭐ '+gotStars.size+'/'+m.stars.length+(m.key?(hasKey?' · 🔑':' · 🔒'):'')+(save.best[m.n]?' · 👻 '+save.best[m.n].toFixed(1)+'s':'');
+ $('btnMute').textContent=save.muted?'🔇':'🔊'}
+function tryMove(dx,dy){if(!playing||finished)return;const m=MAZES[mazeIdx];
+ const from=queue.length?queue[queue.length-1]:[ball.x,ball.y];
+ const wallIdx=dy===-1?0:dx===1?1:dy===1?2:3;
+ if(m.cells[from[1]][from[0]].walls[wallIdx]){beep(160,.05);return}
+ const nx=from[0]+dx,ny=from[1]+dy;
+ if(nx===m.goal[0]&&ny===m.goal[1]&&!hasKey){msg('🔒 Locked! Find the 🔑 key first');beep(200,.12);return}
+ queue.push([nx,ny]);}
+function onEnter(x,y){const m=MAZES[mazeIdx];
+ if(m.key&&!hasKey&&x===m.key[0]&&y===m.key[1]){hasKey=true;msg('🔑 Key grabbed! Head for 🏁');beep(1046,.15)}
+ m.stars.forEach((s,i)=>{if(x===s[0]&&y===s[1]&&!gotStars.has(i)){gotStars.add(i);beep(880,.1);msg('⭐ Star '+gotStars.size+'/'+m.stars.length)}});
+ if(m.traps.some(t=>t[0]===x&&t[1]===y)){beep(140,.2);try{navigator.vibrate&&navigator.vibrate(70)}catch(e){}
+   msg('🌵 Ouch! Back to the start (+3s)');elapsed+=3;started-=3000;ball={x:0,y:0};px=0;py=0;queue=[];trail=[[0,0]];return}
+ if(x===m.goal[0]&&y===m.goal[1]&&hasKey)finish();}
+function finish(){finished=true;playing=false;const m=MAZES[mazeIdx];const t=elapsed;
+ const s=starsFor(t,m.par,gotStars.size,m.stars.length);
+ const isBest=!save.best[m.n]||t<save.best[m.n];
+ if(isBest)save.best[m.n]=Math.round(t*10)/10;
+ save.stars[m.n]=Math.max(save.stars[m.n]||0,s);save.unlocked=Math.max(save.unlocked,Math.min(30,m.n+1));persist();
+ $('overTitle').textContent=isBest?'New best time! 🎉':'Maze cleared! 🎉';
+ $('overStars').textContent='★'.repeat(s)+'☆'.repeat(3-s);
+ $('overText').textContent='Maze '+m.n+' ('+m.zone+') in '+t.toFixed(1)+'s · Par '+m.par+'s · ⭐ '+gotStars.size+'/'+m.stars.length+' · 👻 Best '+save.best[m.n].toFixed(1)+'s';
+ $('btnNext').textContent=mazeIdx>=29?'↻ Maze 1':'Next maze ▶';
+ $('hud').classList.add('hidden');$('pad').classList.add('hidden');$('msg').classList.add('hidden');$('over').classList.remove('hidden');beep(1046,.25)}
+function showMenu(){playing=false;$('hud').classList.add('hidden');$('pad').classList.add('hidden');$('msg').classList.add('hidden');$('over').classList.add('hidden');$('menu').classList.remove('hidden');
+ const g=$('grid');g.innerHTML='';MAZES.forEach((m,i)=>{const b=document.createElement('button');b.className='lvl'+(i<save.unlocked?'':' lock');
+  b.innerHTML=(i<save.unlocked?m.n:'🔒')+'<small>'+'★'.repeat(save.stars[m.n]||0)+'</small>';b.onclick=()=>{if(i<save.unlocked)startMaze(i)};g.appendChild(b)});
+ $('bestLine').textContent='★ '+Object.values(save.stars).reduce((a,b)=>a+b,0)+' / 90 · Swipe, arrows or keyboard · Beat your 👻 ghost-best';}
+cv.addEventListener('pointerdown',e=>{touchStart={x:e.clientX,y:e.clientY}});
+cv.addEventListener('pointermove',e=>{if(!touchStart||!playing)return;const dx=e.clientX-touchStart.x,dy=e.clientY-touchStart.y;
+ if(Math.hypot(dx,dy)>26){if(Math.abs(dx)>Math.abs(dy))tryMove(Math.sign(dx),0);else tryMove(0,Math.sign(dy));touchStart={x:e.clientX,y:e.clientY}}});
+cv.addEventListener('pointerup',()=>touchStart=null);
+document.querySelectorAll('#pad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();const d=b.dataset.d.split(',').map(Number);tryMove(d[0],d[1])}));
+addEventListener('keydown',e=>{const k={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]}[e.key];if(k)tryMove(k[0],k[1])});
+$('btnPlay').onclick=()=>startMaze(Math.min(29,save.unlocked-1));
+$('btnMenu').onclick=showMenu;$('btnHome').onclick=showMenu;$('btnRestart').onclick=()=>startMaze(mazeIdx);
+$('btnNext').onclick=()=>startMaze(mazeIdx>=29?0:mazeIdx+1);$('btnReplay').onclick=()=>startMaze(mazeIdx);
+$('btnMute').onclick=()=>{save.muted=!save.muted;persist();hud()};
+const PALETTE=[['#14532d','#4ade80'],['#164e63','#67e8f9'],['#2e1065','#e879f9'],['#713f12','#facc15'],['#0f172a','#93c5fd']];
+function draw(){const m=MAZES[mazeIdx];const b=board();const[bg,wall]=PALETTE[Math.min(4,Math.floor(mazeIdx/6))];
+ ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);ctx.fillStyle='rgba(255,255,255,.07)';ctx.fillRect(b.x,b.y,b.w,b.h);
+ ctx.strokeStyle=wall;ctx.lineWidth=Math.max(3,b.cw*.14);ctx.lineCap='round';
+ for(let y=0;y<m.rows;y++)for(let x=0;x<m.cols;x++){const c=m.cells[y][x];const X=b.x+x*b.cw,Y=b.y+y*b.ch;
+   ctx.beginPath();
+   if(c.walls[0]){ctx.moveTo(X,Y);ctx.lineTo(X+b.cw,Y)}if(c.walls[1]){ctx.moveTo(X+b.cw,Y);ctx.lineTo(X+b.cw,Y+b.ch)}
+   if(c.walls[2]){ctx.moveTo(X,Y+b.ch);ctx.lineTo(X+b.cw,Y+b.ch)}if(c.walls[3]){ctx.moveTo(X,Y);ctx.lineTo(X,Y+b.ch)}
+   ctx.stroke()}
+ const centre=(x,y)=>[b.x+(x+.5)*b.cw,b.y+(y+.5)*b.ch];
+ ctx.font=Math.min(26,b.cw*.75)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+ let[ gx,gy]=centre(m.goal[0],m.goal[1]);ctx.fillText(hasKey?'🏁':'🔒',gx,gy);
+ if(m.key&&!hasKey){const[kx,ky]=centre(m.key[0],m.key[1]);ctx.fillText('🔑',kx,ky)}
+ m.stars.forEach((s,i)=>{if(!gotStars.has(i)){const[sx,sy]=centre(s[0],s[1]);ctx.fillText('⭐',sx,sy)}});
+ m.traps.forEach(t=>{const[tx,ty]=centre(t[0],t[1]);ctx.fillText('🌵',tx,ty)});
+ // trail
+ ctx.strokeStyle='rgba(255,207,63,.45)';ctx.lineWidth=4;ctx.beginPath();
+ trail.forEach((p,i)=>{const[cx,cy]=centre(p[0],p[1]);i?ctx.lineTo(cx,cy):ctx.moveTo(cx,cy)});ctx.stroke();
+ const[bx,by]=centre(px,py);
+ ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(bx,by+b.ch*.28,b.cw*.3,b.ch*.12,0,0,7);ctx.fill();
+ const grad=ctx.createRadialGradient(bx-5,by-6,2,bx,by,b.cw*.36);grad.addColorStop(0,'#fff7cc');grad.addColorStop(1,'#f59e0b');
+ ctx.fillStyle=grad;ctx.beginPath();ctx.arc(bx,by,b.cw*.34,0,7);ctx.fill();
+ ctx.fillStyle='#172554';ctx.beginPath();ctx.arc(bx-4,by-2,2.4,0,7);ctx.arc(bx+5,by-2,2.4,0,7);ctx.fill();
+ requestAnimationFrame(draw);}
+let last=performance.now();
+setInterval(()=>{const now=performance.now();const dt=Math.min(.05,(now-last)/1000);last=now;if(!playing)return;
+ elapsed=(now-started)/1000;
+ if(queue.length){const target=queue[0];const dx=target[0]-px,dy=target[1]-py;const d=Math.hypot(dx,dy);const step=7*dt;
+   if(d<=step){px=target[0];py=target[1];ball={x:target[0],y:target[1]};queue.shift();trail.push([ball.x,ball.y]);if(trail.length>60)trail.shift();onEnter(ball.x,ball.y)}
+   else{px+=dx/d*step;py+=dy/d*step}}
+ hud();},16);
+showMenu();requestAnimationFrame(draw);
+</script></body></html>

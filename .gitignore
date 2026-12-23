@@ -1,0 +1,24 @@
+# Build output
+build/
+*.apk
+*.aab
+*.idsig
+*.dex
+*.class
+
+# Signing — never commit keystores or credentials
+*.keystore
+*.jks
+keystore.properties
+local.properties
+
+# Android Studio / Gradle
+.gradle/
+.idea/
+*.iml
+captures/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
